@@ -1,0 +1,99 @@
+import { createSlice } from '@reduxjs/toolkit';
+import { fetchData } from '../thunks/registrationThunks';
+
+// Helper functions for localStorage
+const saveToLocalStorage = (state) => {
+  localStorage.setItem('registrationData', JSON.stringify(state));
+};
+
+const loadFromLocalStorage = () => {
+  try {
+    const savedData = localStorage.getItem('registrationData');
+    return savedData ? JSON.parse(savedData) : null;
+  } catch {
+    return null;
+  }
+};
+
+const savedState = loadFromLocalStorage();
+
+const registrationSlice = createSlice({
+  name: 'auth',
+  initialState: savedState || {
+    step: 1,
+    formData: {
+      firstName: '',
+      lastName: '',
+      email: '',
+      password: '',
+    },
+    selectOption: '',
+    dropDownData: [],
+    agree: false,
+    status: '',
+    dropDownDataStatus: '',
+    error: {},
+  },
+  reducers: {
+    handleChangeInputs: (state, { payload }) => {
+      const { name, value } = payload;
+      if (name in state.formData) {
+        state.formData[name] = value;
+      } else if (name === 'selectOption') {
+        state.selectOption = value;
+      }
+      state.error[name] = '';
+      saveToLocalStorage(state); // 💾 Save on change
+    },
+    nextStep: (state) => {
+      if (state.step < 3) state.step++;
+      saveToLocalStorage(state); // 💾 Save current step
+    },
+    prevStep: (state) => {
+      if (state.step > 1) state.step--;
+      saveToLocalStorage(state);
+    },
+    setError: (state, { payload }) => {
+      state.error = payload;
+      saveToLocalStorage(state);
+    },
+    setAgree: (state, { payload }) => {
+      state.agree = payload;
+      saveToLocalStorage(state);
+    },
+    resetForm: (state) => {
+      localStorage.removeItem('registrationData');
+      state.step = 1;
+      state.formData = { firstName: '', lastName: '', email: '', password: '' };
+      state.selectOption = '';
+      state.agree = false;
+      state.error = {};
+    },
+  },
+  extraReducers: (builder) => {
+    builder
+      .addCase(fetchData.pending, (state) => {
+        state.status = 'loading';
+      })
+      .addCase(fetchData.fulfilled, (state, { payload }) => {
+        state.status = 'idle';
+        state.formData = payload;
+        saveToLocalStorage(state);
+      })
+      .addCase(fetchData.rejected, (state) => {
+        state.status = 'rejected';
+        state.error = 'error';
+      });
+  },
+});
+
+export const {
+  handleChangeInputs,
+  nextStep,
+  prevStep,
+  setAgree,
+  setError,
+  resetForm,
+} = registrationSlice.actions;
+
+export default registrationSlice.reducer;
